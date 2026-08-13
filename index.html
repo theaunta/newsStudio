@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>News Studio Pro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&family=Noto+Sans+Devanagari:wght@600;700;800;900&display=swap" rel="stylesheet" />
+<style>
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  html,body{ height:100%; }
+  body{ font-family:'Archivo',system-ui,sans-serif; background:#0b0c10; color:#e8e7e2;
+    -webkit-font-smoothing:antialiased; display:flex; min-height:100%; }
+  .app{ display:flex; width:100%; }
+  @media (max-width:960px){ .app{ flex-direction:column; } }
+
+  /* workspace */
+  .stage{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:28px; gap:14px; min-height:54vh;
+    background:radial-gradient(130% 120% at 25% 0%, #1a1c24 0%, #111218 55%, #0c0d11 100%); }
+  .shell{ position:relative; border-radius:6px; overflow:hidden; cursor:grab; touch-action:none;
+    box-shadow:0 30px 80px rgba(0,0,0,.55), 0 0 0 1px #23252e; }
+  .shell.drag{ cursor:grabbing; } .shell.inset{ cursor:move; }
+  #canvas{ display:block; max-width:min(64vw,440px); max-height:74vh; width:auto; height:auto; }
+  @media (max-width:960px){ #canvas{ max-width:90vw; max-height:54vh; } }
+  .hint{ font-size:12px; color:#6d7080; } .hint b{ color:#9aa; font-weight:700; }
+
+  /* panel */
+  .panel{ width:410px; flex-shrink:0; background:#0e0f14; border-left:1px solid #1e202a; display:flex; flex-direction:column; max-height:100vh; }
+  @media (max-width:960px){ .panel{ width:100%; max-height:none; border-left:none; border-top:1px solid #1e202a; } }
+  .head{ padding:20px 22px 0; }
+  .title{ display:flex; align-items:center; gap:10px; }
+  .title .dot{ width:11px; height:22px; background:var(--ac,#e4002b); border-radius:1px; }
+  .title h1{ font-size:15px; font-weight:900; letter-spacing:1.5px; text-transform:uppercase; }
+  .sub{ font-size:11.5px; color:#767a89; line-height:1.5; margin:4px 0 16px; }
+
+  .tabs{ display:flex; gap:4px; padding:0 22px; border-bottom:1px solid #1e202a; }
+  .tabs button{ flex:1; cursor:pointer; background:none; border:none; color:#7f8391; font-family:'Archivo';
+    font-weight:800; font-size:12px; letter-spacing:.6px; text-transform:uppercase; padding:12px 4px 11px;
+    border-bottom:2px solid transparent; transition:.13s; }
+  .tabs button:hover{ color:#c7cad3; }
+  .tabs button.on{ color:#fff; border-bottom-color:var(--ac); }
+
+  .body{ overflow-y:auto; padding:20px 22px 20px; flex:1; }
+  .tab{ display:none; } .tab.on{ display:block; }
+
+  .sec{ margin-bottom:18px; } .sec.hide{ display:none; }
+  .sec > label{ display:block; font-size:10.5px; font-weight:800; letter-spacing:1.3px;
+    text-transform:uppercase; color:#7f8391; margin-bottom:8px; }
+
+  input[type=text]{ width:100%; background:#171921; border:1px solid #272a34; color:#e8e7e2;
+    border-radius:9px; padding:10px 12px; font-family:'Archivo'; font-size:14px; transition:.14s; }
+  input[type=text]:focus{ outline:none; border-color:var(--ac); background:#1b1e26; }
+  .row{ display:flex; gap:9px; } .row>*{ flex:1; }
+
+  .editor{ width:100%; min-height:96px; background:#fbfbf9; color:#14161b; border:1px solid #272a34;
+    border-radius:9px; padding:12px 13px; font-family:'Noto Sans Devanagari','Archivo',sans-serif;
+    font-size:19px; font-weight:800; line-height:1.35; outline:none; }
+  .editor:focus{ border-color:var(--ac); }
+  .editor .y{ color:#f5b301; } .editor .r{ color:var(--ac,#e4002b); }
+  .hl-bar{ display:flex; gap:7px; margin-top:9px; }
+  .hl-bar button{ flex:1; cursor:pointer; border:1px solid #272a34; background:#171921; color:#c7cad3;
+    border-radius:8px; padding:9px 6px; font-family:'Archivo'; font-size:12px; font-weight:800;
+    display:flex; align-items:center; justify-content:center; gap:6px; transition:.13s; }
+  .hl-bar button:hover{ border-color:#3a3e4c; color:#fff; }
+  .hl-bar .sw{ width:13px; height:13px; border-radius:3px; }
+  .tip{ font-size:11px; color:#636773; margin-top:8px; line-height:1.5; }
+  .tip.warn{ color:#f0a500; } .tip.good{ color:#4bbf73; }
+
+  .seg{ display:flex; gap:6px; flex-wrap:wrap; }
+  .seg button{ flex:1; min-width:48px; cursor:pointer; background:#171921; border:1px solid #272a34;
+    color:#b7bac4; border-radius:8px; padding:9px 6px; font-family:'Archivo'; font-size:11.5px;
+    font-weight:700; letter-spacing:.4px; text-transform:uppercase; transition:.13s; }
+  .seg button:hover{ border-color:#3a3e4c; color:#e8e7e2; }
+  .seg button.on{ background:var(--ac); border-color:var(--ac); color:#fff; }
+
+  .looks{ display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
+  .look{ cursor:pointer; border:1px solid #272a34; border-radius:8px; overflow:hidden; background:#171921; }
+  .look.on{ border-color:var(--ac); }
+  .look .sw{ height:34px; background:linear-gradient(135deg,#7c8aa5,#374056); }
+  .look span{ display:block; text-align:center; font-size:10px; font-weight:700; letter-spacing:.3px;
+    text-transform:uppercase; color:#b7bac4; padding:5px 2px; } .look.on span{ color:#e8e7e2; }
+
+  .swatches{ display:flex; gap:8px; flex-wrap:wrap; }
+  .swatch{ width:30px; height:30px; border-radius:50%; cursor:pointer; border:2px solid transparent; }
+  .swatch.on{ border-color:#fff; }
+
+  .sld{ display:flex; align-items:center; gap:11px; margin-bottom:10px; }
+  .sld .lab{ font-size:11px; color:#8b8f9c; font-weight:700; width:78px; text-transform:uppercase; letter-spacing:.4px; }
+  input[type=range]{ flex:1; accent-color:var(--ac); }
+  .sld .val{ font-size:12px; font-weight:700; color:#9a9ead; width:46px; text-align:right; }
+
+  .toggle{ display:flex; align-items:center; justify-content:space-between; background:#171921;
+    border:1px solid #272a34; border-radius:9px; padding:10px 13px; cursor:pointer; user-select:none; }
+  .toggle span{ font-size:13px; font-weight:700; } .toggle small{ display:block; font-weight:500; color:#767a89; margin-top:2px; }
+  .switch{ width:44px; height:26px; border-radius:20px; background:#272a34; position:relative; flex-shrink:0; transition:.15s; }
+  .switch::after{ content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#e8e7e2; transition:.15s; }
+  .toggle.on .switch{ background:var(--ac); } .toggle.on .switch::after{ transform:translateX(18px); }
+
+  .up{ border:1.5px dashed #33363f; border-radius:10px; padding:14px; text-align:center; cursor:pointer;
+    background:#131419; transition:.14s; } .up:hover{ border-color:var(--ac); background:#171820; }
+  .up strong{ display:block; font-size:13px; margin-bottom:2px; } .up small{ font-size:11px; color:#767a89; }
+
+  .divide{ height:1px; background:#1b1d25; margin:20px 0; }
+
+  .foot{ padding:14px 22px; border-top:1px solid #1e202a; background:#0c0d11; display:flex; gap:9px; }
+  .btn{ cursor:pointer; border:none; font-family:'Archivo'; font-weight:800; font-size:14px;
+    letter-spacing:.4px; padding:14px; border-radius:10px; transition:filter .13s, transform .05s; }
+  .btn.primary{ flex:1; background:var(--ac); color:#fff; }
+  .btn.primary:hover{ filter:brightness(1.09); } .btn.primary:active{ transform:translateY(1px); }
+  .btn.ghost{ background:#171921; border:1px solid #272a34; color:#c7cad3; }
+  .btn.ghost:hover{ border-color:#3a3e4c; color:#fff; }
+  .mini{ display:flex; gap:9px; margin-top:10px; }
+  .mini .btn{ flex:1; font-size:12.5px; padding:11px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage">
+    <div class="shell" id="shell"><canvas id="canvas" width="1080" height="1350"></canvas></div>
+    <div class="hint" id="hint"><b>Drag</b> photo to reposition · zoom to crop</div>
+  </div>
+
+  <div class="panel">
+    <div class="head">
+      <div class="title"><span class="dot"></span><h1>News Studio Pro</h1></div>
+      <p class="sub">Highlight words in yellow or red, drop in a photo, and export a Facebook-ready news post.</p>
+    </div>
+
+    <div class="tabs">
+      <button data-tab="photo" class="on">Photo</button>
+      <button data-tab="text">Headline</button>
+      <button data-tab="brand">Brand</button>
+    </div>
+
+    <div class="body">
+      <!-- ============ PHOTO ============ -->
+      <div class="tab on" data-tab="photo">
+        <div class="sec">
+          <label>Photo</label>
+          <div class="up" id="drop"><strong>Click or drop a photo</strong><small>Drag on the canvas to reframe.</small></div>
+          <input type="file" id="file" accept="image/*" hidden />
+          <p class="tip" id="resinfo">Upload a photo to check its resolution.</p>
+          <div class="sld" style="margin-top:11px"><span class="lab">Zoom</span><input type="range" id="zoom" min="1" max="3" step="0.01" value="1" /><span class="val" id="zoomv">1.0×</span></div>
+        </div>
+
+        <div class="sec"><label>Looks</label><div class="looks" id="looks"></div></div>
+
+        <div class="sec">
+          <label>Adjust</label>
+          <div class="sld"><span class="lab">Brightness</span><input type="range" id="a-bri" min="50" max="150" value="102" /><span class="val" id="v-bri">102</span></div>
+          <div class="sld"><span class="lab">Contrast</span><input type="range" id="a-con" min="50" max="170" value="112" /><span class="val" id="v-con">112</span></div>
+          <div class="sld"><span class="lab">Saturation</span><input type="range" id="a-sat" min="0" max="200" value="122" /><span class="val" id="v-sat">122</span></div>
+          <div class="sld"><span class="lab">Warmth</span><input type="range" id="a-warm" min="-100" max="100" value="5" /><span class="val" id="v-warm">+5</span></div>
+          <div class="sld"><span class="lab">Sharpen</span><input type="range" id="a-sharp" min="0" max="100" value="0" /><span class="val" id="v-sharp">Off</span></div>
+        </div>
+
+        <div class="divide"></div>
+        <div class="sec"><label>Layout</label>
+          <div class="seg" id="layout"><button data-l="caption" class="on">Caption bar</button><button data-l="overlay">Text on photo</button></div>
+        </div>
+        <div class="sec" id="sec-panelcol"><label>Caption bar colour</label>
+          <div class="seg" id="panelcol"><button data-p="light" class="on">White</button><button data-p="dark">Dark</button></div>
+        </div>
+        <div class="sec hide" id="sec-scrim"><label>Shade behind text</label>
+          <div class="sld"><span class="lab">Shade</span><input type="range" id="scrim" min="0" max="100" value="72" /><span class="val" id="v-scrim">72%</span></div>
+        </div>
+
+        <div class="divide"></div>
+        <div class="sec">
+          <label>Circle inset (close-up)</label>
+          <div class="up" id="insetdrop" style="padding:11px"><small>Click to add a second photo</small></div>
+          <input type="file" id="insetfile" accept="image/*" hidden />
+          <div class="seg" id="insetshape" style="margin-top:10px"><button data-sh="circle" class="on">Circle</button><button data-sh="square">Square</button></div>
+          <div class="sld" style="margin-top:10px"><span class="lab">Size</span><input type="range" id="insetsize" min="8" max="26" value="15" /><span class="val" id="v-insetsize">15%</span></div>
+          <p class="tip">After adding, drag it on the canvas to place it.</p>
+        </div>
+
+        <div class="divide"></div>
+        <div class="sec">
+          <label>Bottom shadow (colour fade)</label>
+          <div class="toggle" id="shadowtog"><div><span>Add bottom shadow</span><small>Strong at the bottom, fading upward</small></div><div class="switch"></div></div>
+          <div class="swatches" id="shadowcols" style="margin-top:11px"></div>
+          <div class="sld" style="margin-top:11px"><span class="lab">Height</span><input type="range" id="shadowh" min="15" max="70" value="40" /><span class="val" id="v-shadowh">40%</span></div>
+          <div class="sld"><span class="lab">Strength</span><input type="range" id="shadows" min="30" max="100" value="88" /><span class="val" id="v-shadows">88%</span></div>
+        </div>
+      </div>
+
+      <!-- ============ TEXT ============ -->
+      <div class="tab" data-tab="text">
+        <div class="sec">
+          <label>Headline — select words, then highlight</label>
+          <div class="editor" id="editor" contenteditable="true" spellcheck="false"></div>
+          <div class="hl-bar">
+            <button data-c="y"><span class="sw" style="background:#f5b301"></span>Yellow</button>
+            <button data-c="r"><span class="sw" style="background:var(--ac,#e4002b)"></span>Red</button>
+            <button data-c="clear">Clear</button>
+          </div>
+          <p class="tip">Double-tap a word (or drag across a phrase), then tap a colour.</p>
+        </div>
+
+        <div class="sec"><label>Highlight style</label>
+          <div class="seg" id="hlmode"><button data-m="text" class="on">Coloured text</button><button data-m="marker">Marker bar</button></div>
+          <p class="tip">“Marker bar” draws a solid yellow/red bar behind the words — the bold news look.</p>
+        </div>
+
+        <div class="row">
+          <div class="sec"><label>Size</label>
+            <div class="seg" id="hsize"><button data-s="0.86">S</button><button data-s="1" class="on">M</button><button data-s="1.16">L</button></div></div>
+          <div class="sec"><label>Align</label>
+            <div class="seg" id="halign"><button data-a="center" class="on">Centre</button><button data-a="left">Left</button></div></div>
+        </div>
+
+        <div class="divide"></div>
+        <div class="sec"><label>Footer line (optional)</label>
+          <input type="text" id="i-credit" value="" placeholder="e.g. @versialaunta · तस्वीर: सोशल मीडिया" /></div>
+        <div class="toggle" id="ribbon"><div><span>Breaking ribbon</span><small>Red tab on the photo</small></div><div class="switch"></div></div>
+        <div class="sec" id="sec-ribtext" style="margin-top:12px"><label>Ribbon text</label><input type="text" id="i-ribbon" value="BREAKING" /></div>
+        <div class="sec" id="sec-ribstyle"><label>Ribbon style</label>
+          <div class="seg" id="ribstyle"><button data-rs="flag" class="on">Flag</button><button data-rs="slant">Slant</button><button data-rs="stack">Stack</button></div></div>
+      </div>
+
+      <!-- ============ BRAND ============ -->
+      <div class="tab" data-tab="brand">
+        <div class="sec"><label>Badge / handle text</label><input type="text" id="i-brand" value="VERSIAL AUNTA" />
+          <p class="tip">First word shows white, the rest in your accent — like a two-tone logo.</p></div>
+        <div class="sec"><label>Logo image (optional — replaces text badge)</label>
+          <div class="up" id="logodrop" style="padding:11px"><small>Click to add a logo</small></div>
+          <input type="file" id="logofile" accept="image/*" hidden />
+          <button class="btn ghost" id="logoclear" style="width:100%;margin-top:8px;font-size:12px;padding:9px">Remove logo</button>
+        </div>
+        <div class="sec"><label>Accent (the “red” highlight & badge)</label><div class="swatches" id="swatches"></div></div>
+
+        <div class="divide"></div>
+        <div class="sec"><label>Format</label>
+          <div class="seg" id="fmt">
+            <button data-w="1080" data-h="1350" class="on">Portrait</button>
+            <button data-w="1080" data-h="1080">Square</button>
+            <button data-w="1200" data-h="628">Link</button>
+            <button data-w="1080" data-h="1920">Story</button>
+          </div></div>
+        <div class="sec"><label>Export file</label>
+          <div class="seg" id="exfmt"><button data-x="png" class="on">PNG</button><button data-x="jpg">JPG (smaller)</button></div></div>
+        <div class="sec"><label>Resolution</label>
+          <div class="seg" id="exscale"><button data-r="1">Standard 1×</button><button data-r="2" class="on">HD 2×</button></div>
+          <p class="tip">HD renders at double the pixels (e.g. 2160×2700) — sharper, larger file. Standard matches Facebook's display size.</p></div>
+
+        <div class="divide"></div>
+        <div class="sec"><label>Brand kit</label>
+          <p class="tip" style="margin-top:0;margin-bottom:9px">Save your badge, colours &amp; style to a file, then load it next time so nothing resets.</p>
+          <div class="mini" style="margin-top:0">
+            <button class="btn ghost" id="kitsave">Save kit</button>
+            <button class="btn ghost" id="kitload">Load kit</button>
+          </div>
+          <input type="file" id="kitfile" accept="application/json" hidden />
+        </div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <button class="btn primary" id="dl">Download post</button>
+      <button class="btn ghost" id="reset">Reset frame</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  const cvs=$('canvas'), ctx=cvs.getContext('2d');
+  const HEAD_FONT="'Noto Sans Devanagari','Archivo',sans-serif";
+  const BRAND_FONT="'Archivo','Noto Sans Devanagari',sans-serif";
+  const YELLOW='#f5b301';
+
+  const S={ img:null, logo:null,
+    zoom:1, panX:0, panY:0, W:1080, H:1350,
+    bri:102, con:112, sat:122, warm:5, look:'punch', sharpen:0, _ph:true,
+    layout:'caption', panel:'light', scrim:72,
+    hlmode:'text', hsize:1, halign:'center',
+    credit:'', ribbon:false, ribtext:'BREAKING',
+    brand:'VERSIAL AUNTA', accent:'#e4002b', exfmt:'png', exscale:2, ribstyle:'flag',
+    inset:{on:false,img:null,cx:0.78,cy:0.24,r:0.15,shape:'circle'},
+    shadow:{on:false,color:'#0a2a4a',h:40,s:88},
+    _regionH:1350 };
+
+  const LOOKS={
+    original:{label:'Original',v:[100,100,100,0]},
+    punch:{label:'Punch',v:[102,112,122,5]},
+    editorial:{label:'Editorial',v:[99,118,86,-4]},
+    warm:{label:'Warm',v:[103,106,116,42]},
+    cool:{label:'Cool',v:[100,108,106,-46]},
+    mono:{label:'Mono',v:[103,116,0,0]} };
+  const ACCENTS=['#e4002b','#e8362a','#1f6feb','#f5a524','#18a558','#0d0e12'];
+
+  /* look + swatch UI */
+  const looksEl=$('looks');
+  Object.entries(LOOKS).forEach(([k,v])=>{ const d=document.createElement('div');
+    const f=`brightness(${v.v[0]}%) contrast(${v.v[1]}%) saturate(${v.v[2]}%)`;
+    d.className='look'+(k===S.look?' on':''); d.innerHTML=`<div class="sw" style="filter:${f}"></div><span>${v.label}</span>`;
+    d.onclick=()=>{ S.look=k; [...looksEl.children].forEach(c=>c.classList.remove('on')); d.classList.add('on');
+      const[b,c,s,w]=v.v; S.bri=b;S.con=c;S.sat=s;S.warm=w; syncAdjust(); draw(); };
+    looksEl.appendChild(d); });
+  const swEl=$('swatches');
+  ACCENTS.forEach(c=>{ const s=document.createElement('div'); s.className='swatch'+(c===S.accent?' on':''); s.style.background=c;
+    s.onclick=()=>{ S.accent=c; document.documentElement.style.setProperty('--ac',c);
+      [...swEl.children].forEach(x=>x.classList.remove('on')); s.classList.add('on'); draw(); };
+    swEl.appendChild(s); });
+
+  function syncAdjust(){ $('a-bri').value=S.bri;$('v-bri').textContent=S.bri;
+    $('a-con').value=S.con;$('v-con').textContent=S.con; $('a-sat').value=S.sat;$('v-sat').textContent=S.sat;
+    $('a-warm').value=S.warm;$('v-warm').textContent=(S.warm>0?'+':'')+S.warm; }
+
+  /* filter string */
+  function filterStr(){ let f=`brightness(${S.bri}%) contrast(${S.con}%) saturate(${S.sat}%)`;
+    if(S.warm>0) f+=` sepia(${(S.warm/100*0.4).toFixed(3)})`;
+    if(S.warm<0) f+=` hue-rotate(${(S.warm*0.12).toFixed(1)}deg)`;
+    return f; }
+
+  /* placeholder */
+  function placeholder(){ S._ph=true; const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1200">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a4a6b"/><stop offset="1" stop-color="#1a2133"/></linearGradient></defs>
+    <rect width="1400" height="1200" fill="url(#g)"/><text x="700" y="620" fill="#8894b0" font-family="Archivo,sans-serif"
+    font-size="46" font-weight="800" text-anchor="middle" letter-spacing="3">UPLOAD A PHOTO</text></svg>`;
+    const i=new Image(); i.onload=()=>{ S.img=i; resetFrame(); }; i.src='data:image/svg+xml;utf8,'+encodeURIComponent(svg); }
+
+  $('editor').innerHTML=`<span class="r">मोकामा</span> के मोर पूर्वी गंगा नदी में डूबा <span class="r">बड़हिया लक्ष्मीपुर</span> का किशोर, तलाश जारी`;
+
+  /* tokens from editor */
+  function tokens(){ const out=[]; (function walk(node,color){ node.childNodes.forEach(n=>{
+      if(n.nodeType===3){ n.textContent.split(/(\s+)/).forEach(w=>{ if(w.trim()) out.push({t:w,c:color}); }); }
+      else if(n.nodeType===1){ if(n.tagName==='BR'){ out.push({br:true}); return; }
+        let c=color; if(n.classList.contains('y'))c='y'; else if(n.classList.contains('r'))c='r'; walk(n,c);
+        if(n.tagName==='DIV'||n.tagName==='P') out.push({br:true}); } }); })($('editor'),'d');
+    return out; }
+  function textColor(c,dark){ return c==='y'?YELLOW : c==='r'?S.accent : (dark?'#ffffff':'#15171c'); }
+
+  /* highlight buttons */
+  document.querySelector('.hl-bar').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return;
+    const c=b.dataset.c; const sel=window.getSelection(); if(!sel.rangeCount||sel.isCollapsed)return;
+    const r=sel.getRangeAt(0), ed=$('editor'); if(!ed.contains(r.commonAncestorContainer))return;
+    const text=r.toString(); if(!text.trim())return; r.deleteContents();
+    if(c==='clear'){ r.insertNode(document.createTextNode(text)); }
+    else{ const sp=document.createElement('span'); sp.className=c; sp.textContent=text; r.insertNode(sp); }
+    ed.normalize(); sel.removeAllRanges(); draw(); });
+  $('editor').addEventListener('input',draw);
+
+  /* generic bindings */
+  const rebind=(id,key)=>{ $(id).addEventListener('input',()=>{ S[key]=$(id).value; draw(); }); };
+  rebind('i-brand','brand'); rebind('i-credit','credit'); rebind('i-ribbon','ribtext');
+
+  const adj=(id,vid,key,fmt)=>{ $(id).addEventListener('input',e=>{ S[key]=+e.target.value;
+    $(vid).textContent=fmt?fmt(S[key]):S[key]; S.look=null; [...looksEl.children].forEach(c=>c.classList.remove('on')); draw(); }); };
+  adj('a-bri','v-bri','bri'); adj('a-con','v-con','con'); adj('a-sat','v-sat','sat');
+  adj('a-warm','v-warm','warm',v=>(v>0?'+':'')+v);
+  $('a-sharp').addEventListener('input',e=>{ S.sharpen=+e.target.value; $('v-sharp').textContent=S.sharpen?S.sharpen:'Off'; draw(); });
+  $('zoom').addEventListener('input',e=>{ S.zoom=+e.target.value; $('zoomv').textContent=S.zoom.toFixed(1)+'×'; draw(); });
+  $('scrim').addEventListener('input',e=>{ S.scrim=+e.target.value; $('v-scrim').textContent=S.scrim+'%'; draw(); });
+  $('insetsize').addEventListener('input',e=>{ S.inset.r=(+e.target.value)/100; $('v-insetsize').textContent=e.target.value+'%'; draw(); });
+  document.querySelector('#insetshape').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return;
+    [...b.parentNode.children].forEach(x=>x.classList.remove('on')); b.classList.add('on'); S.inset.shape=b.dataset.sh; draw(); });
+
+  /* bottom shadow controls */
+  const SHADOWS=['#0a2a4a','#0b3d2e','#4a0d16','#2a0d4a','#063a40','#3a2408'];
+  const shcolEl=$('shadowcols');
+  SHADOWS.forEach(c=>{ const s=document.createElement('div'); s.className='swatch'+(c===S.shadow.color?' on':''); s.style.background=c;
+    s.onclick=()=>{ S.shadow.color=c; [...shcolEl.children].forEach(x=>x.classList.remove('on')); s.classList.add('on');
+      if(!S.shadow.on){ S.shadow.on=true; $('shadowtog').classList.add('on'); } draw(); };
+    shcolEl.appendChild(s); });
+  $('shadowtog').addEventListener('click',()=>{ S.shadow.on=!S.shadow.on; $('shadowtog').classList.toggle('on',S.shadow.on); draw(); });
+  $('shadowh').addEventListener('input',e=>{ S.shadow.h=+e.target.value; $('v-shadowh').textContent=e.target.value+'%'; draw(); });
+  $('shadows').addEventListener('input',e=>{ S.shadow.s=+e.target.value; $('v-shadows').textContent=e.target.value+'%'; draw(); });
+
+  /* tabs */
+  $('.body'); document.querySelector('.tabs').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return;
+    document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
+    document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.tab===b.dataset.tab)); });
+
+  /* segmented */
+  function seg(id,fn){ $(id).addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return;
+    [...$(id).children].forEach(x=>x.classList.remove('on')); b.classList.add('on'); fn(b); }); }
+  seg('hlmode',b=>{ S.hlmode=b.dataset.m; draw(); });
+  seg('hsize',b=>{ S.hsize=+b.dataset.s; draw(); });
+  seg('halign',b=>{ S.halign=b.dataset.a; draw(); });
+  seg('panelcol',b=>{ S.panel=b.dataset.p; draw(); });
+  seg('exfmt',b=>{ S.exfmt=b.dataset.x; });
+  seg('exscale',b=>{ S.exscale=+b.dataset.r; updateResInfo(); });
+  seg('ribstyle',b=>{ S.ribstyle=b.dataset.rs; draw(); });
+  seg('fmt',b=>{ S.W=+b.dataset.w; S.H=+b.dataset.h; resetFrame(); updateResInfo(); });
+  seg('layout',b=>{ S.layout=b.dataset.l; const cap=S.layout==='caption';
+    $('sec-panelcol').classList.toggle('hide',!cap); $('sec-scrim').classList.toggle('hide',cap); draw(); });
+
+  $('ribbon').addEventListener('click',()=>{ S.ribbon=!S.ribbon; $('ribbon').classList.toggle('on',S.ribbon);
+    $('sec-ribtext').style.display=S.ribbon?'block':'none'; $('sec-ribstyle').style.display=S.ribbon?'block':'none'; draw(); });
+  $('sec-ribtext').style.display='none'; $('sec-ribstyle').style.display='none';
+
+  function updateResInfo(){ const el=$('resinfo'); if(!el)return;
+    if(!S.img||S._ph||!S.img.naturalWidth){ el.className='tip'; el.textContent='Upload a photo to check its resolution.'; return; }
+    const sw=S.img.naturalWidth, sh=S.img.naturalHeight, ew=Math.round(S.W*S.exscale), eh=Math.round(S.H*S.exscale);
+    if(sw < ew*0.85){ el.className='tip warn';
+      el.textContent=`⚠ Source ${sw}×${sh}px is smaller than the ${ew}×${eh}px export, so it's being enlarged and may look soft. Use a bigger original for a crisp post.`; }
+    else{ el.className='tip good'; el.textContent=`✓ Source ${sw}×${sh}px · Export ${ew}×${eh}px — sharp result expected.`; } }
+
+  /* uploads */
+  function loadImage(f,cb){ const r=new FileReader(); r.onload=()=>{ const i=new Image(); i.onload=()=>cb(i,r.result); i.src=r.result; }; r.readAsDataURL(f); }
+  function wireUpload(dropId,inputId,onImg){ const d=$(dropId),i=$(inputId); d.onclick=()=>i.click();
+    i.onchange=()=>{ if(i.files[0]) loadImage(i.files[0],onImg); };
+    ['dragover','dragenter'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();d.style.borderColor=S.accent;}));
+    ['dragleave','drop'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();d.style.borderColor='';}));
+    d.addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f) loadImage(f,onImg); }); }
+  wireUpload('drop','file',(i)=>{ S.img=i; S._ph=false; resetFrame(); updateResInfo(); });
+  wireUpload('insetdrop','insetfile',(i)=>{ S.inset.img=i; S.inset.on=true; draw(); });
+  wireUpload('logodrop','logofile',(i,data)=>{ S.logo=i; S._logoData=data; draw(); });
+  $('logoclear').onclick=()=>{ S.logo=null; S._logoData=null; draw(); };
+
+  /* frame math */
+  function frame(regH){ const sc=Math.max(S.W/S.img.width, regH/S.img.height)*S.zoom;
+    const dw=S.img.width*sc, dh=S.img.height*sc; let dx=(S.W-dw)/2+S.panX, dy=(regH-dh)/2+S.panY;
+    dx=Math.min(0,Math.max(S.W-dw,dx)); dy=Math.min(0,Math.max(regH-dh,dy));
+    S.panX=dx-(S.W-dw)/2; S.panY=dy-(regH-dh)/2; return {dx,dy,dw,dh}; }
+  function resetFrame(){ S.zoom=1; S.panX=0; S.panY=0; $('zoom').value=1; $('zoomv').textContent='1.0×'; draw(); }
+
+  function rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+  function rgba(hex,a){ const h=hex.replace('#',''); const n=parseInt(h.length===3?h.replace(/(.)/g,'$1$1'):h,16);
+    return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`; }
+  function sharpenRegion(x0,y0,w,h,a){ if(a<=0)return; x0=Math.max(0,Math.round(x0)); y0=Math.max(0,Math.round(y0));
+    w=Math.round(w); h=Math.round(h); if(w<3||h<3)return;
+    let img; try{ img=ctx.getImageData(x0,y0,w,h); }catch(e){ return; }
+    const s=img.data, out=ctx.createImageData(w,h), d=out.data; d.set(s);
+    const kc=1+4*a, kn=-a, rw=w*4;
+    for(let y=1;y<h-1;y++){ let i=(y*w+1)*4;
+      for(let x=1;x<w-1;x++,i+=4){ for(let c=0;c<3;c++){ const p=i+c;
+        const v=s[p]*kc + s[p-4]*kn + s[p+4]*kn + s[p-rw]*kn + s[p+rw]*kn;
+        d[p]= v<0?0:(v>255?255:v); } } }
+    ctx.putImageData(out,x0,y0); }
+  function fontMetrics(px){ ctx.save(); ctx.font=`900 ${px}px ${HEAD_FONT}`; ctx.textBaseline='alphabetic';
+    const m=ctx.measureText('किमीपुशरणÀgy'); let asc=m.actualBoundingBoxAscent, desc=m.actualBoundingBoxDescent;
+    if(!(asc>0)) asc=px*0.78; if(!(desc>0)) desc=px*0.30; ctx.restore(); return {asc,desc}; }
+  function drawShadow(region){ const sh=S.shadow; if(!sh.on)return; const W=S.W;
+    const h=region*(sh.h/100), top=region-h, str=Math.min(0.96,sh.s/100);
+    const g=ctx.createLinearGradient(0,top,0,region);
+    g.addColorStop(0,rgba(sh.color,0)); g.addColorStop(0.55,rgba(sh.color,str*0.5)); g.addColorStop(1,rgba(sh.color,str));
+    ctx.fillStyle=g; ctx.fillRect(0,top,W,h); }
+
+  function wrapTokens(toks,maxW){ const lines=[[]]; const spaceW=ctx.measureText(' ').width; let cur=0;
+    toks.forEach(tk=>{ if(tk.br){ lines.push([]); cur=0; return; } const w=ctx.measureText(tk.t).width;
+      const line=lines[lines.length-1];
+      if(line.length && cur+spaceW+w>maxW){ lines.push([{...tk,w}]); cur=w; }
+      else{ line.push({...tk,w}); cur+=(line.length>1?spaceW:0)+w; } });
+    return {lines,spaceW}; }
+
+  /* draw a line with text or marker highlight */
+  function drawLine(line,startX,cy,headPx,spaceW,dark,met){
+    const half=(met.asc+met.desc)/2, baseY=cy+(met.asc-met.desc)/2, padY=headPx*0.11;
+    ctx.textBaseline='alphabetic';
+    let x=startX,i=0;
+    while(i<line.length){ const wd=line[i];
+      if(S.hlmode==='marker' && wd.c!=='d'){
+        let j=i,runW=0; const parts=[];
+        while(j<line.length && line[j].c===wd.c){ if(parts.length) runW+=spaceW; runW+=line[j].w; parts.push(line[j]); j++; }
+        const box=wd.c==='y'?YELLOW:S.accent, txt=wd.c==='y'?'#15171c':'#ffffff';
+        const px=headPx*0.16; ctx.fillStyle=box; rr(x-px*0.5, cy-half-padY, runW+px, (half*2)+padY*2, headPx*0.1); ctx.fill();
+        let tx=x; ctx.fillStyle=txt; parts.forEach(p=>{ ctx.fillText(p.t,tx,baseY); tx+=p.w+spaceW; });
+        x+=runW+spaceW; i=j;
+      } else { ctx.fillStyle = S.hlmode==='marker' ? (dark?'#fff':'#15171c') : textColor(wd.c,dark);
+        ctx.fillText(wd.t,x,baseY); x+=wd.w+spaceW; i++; } } }
+
+  function spacedWidth(txt,sp){ let w=0; for(const ch of txt) w+=ctx.measureText(ch).width+sp; return Math.max(0,w-sp); }
+  function spacedText(txt,x,y,sp){ let lx=x; for(const ch of txt){ ctx.fillText(ch,lx,y); lx+=ctx.measureText(ch).width+sp; } }
+  function drawRibbon(){ if(!S.ribbon)return; const W=S.W; ctx.save();
+    const rf=Math.round(W*0.032), h=Math.round(rf*2.05), x=Math.round(W*0.05), y=Math.round(W*0.05);
+    ctx.font=`900 ${rf}px ${BRAND_FONT}`; ctx.textBaseline='middle'; ctx.textAlign='left';
+    const sp=rf*0.07, txt=(S.ribtext||'').toUpperCase(), tw=spacedWidth(txt,sp), ac=S.accent, style=S.ribstyle||'flag';
+    const softShadow=()=>{ ctx.shadowColor='rgba(0,0,0,.34)'; ctx.shadowBlur=h*0.28; ctx.shadowOffsetY=h*0.12; };
+    const noShadow=()=>{ ctx.shadowColor='transparent'; ctx.shadowBlur=0; ctx.shadowOffsetY=0; };
+
+    if(style==='flag'){
+      const leftGap=h*1.02, rightPad=h*0.5, td=h*0.44, W2=leftGap+tw+rightPad+td, rad=Math.max(4,h*0.16);
+      softShadow(); ctx.fillStyle=ac; ctx.beginPath();
+      ctx.moveTo(x+rad,y); ctx.lineTo(x+W2,y); ctx.lineTo(x+W2-td,y+h/2); ctx.lineTo(x+W2,y+h);
+      ctx.lineTo(x+rad,y+h); ctx.arcTo(x,y+h,x,y+h-rad,rad); ctx.lineTo(x,y+rad); ctx.arcTo(x,y,x+rad,y,rad);
+      ctx.closePath(); ctx.fill(); noShadow();
+      ctx.strokeStyle='rgba(255,255,255,.20)'; ctx.lineWidth=Math.max(1,h*0.03);
+      ctx.beginPath(); ctx.moveTo(x+rad,y+ctx.lineWidth); ctx.lineTo(x+W2-td*0.5,y+ctx.lineWidth); ctx.stroke();
+      const cx=x+h*0.55, cy=y+h/2, r=h*0.15;
+      ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=Math.max(1.5,h*0.05);
+      ctx.beginPath(); ctx.arc(cx,cy,r*1.95,0,7); ctx.stroke();
+      ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(cx,cy,r,0,7); ctx.fill();
+      ctx.fillStyle='#fff'; spacedText(txt,x+leftGap,cy+1,sp);
+    }
+    else if(style==='slant'){
+      const skew=h*0.42, pad=h*0.52, W2=tw+pad*2;
+      softShadow(); ctx.fillStyle=ac; ctx.beginPath();
+      ctx.moveTo(x+skew,y); ctx.lineTo(x+W2+skew,y); ctx.lineTo(x+W2,y+h); ctx.lineTo(x,y+h); ctx.closePath(); ctx.fill(); noShadow();
+      const sw=h*0.17; ctx.fillStyle='rgba(255,255,255,.92)'; ctx.beginPath();
+      ctx.moveTo(x+skew,y); ctx.lineTo(x+skew+sw,y); ctx.lineTo(x+sw,y+h); ctx.lineTo(x,y+h); ctx.closePath(); ctx.fill();
+      ctx.fillStyle='#fff'; spacedText(txt,x+skew*0.55+pad,y+h/2+1,sp);
+    }
+    else { /* stack */
+      const pad=h*0.52, W2=tw+pad*2, rad=Math.max(4,h*0.14), off=h*0.17;
+      ctx.fillStyle='#111318'; rr(x+off,y+off,W2,h,rad); ctx.fill();
+      softShadow(); ctx.fillStyle=ac; rr(x,y,W2,h,rad); ctx.fill(); noShadow();
+      ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.lineWidth=Math.max(1.5,h*0.045);
+      rr(x+ctx.lineWidth,y+ctx.lineWidth,W2-ctx.lineWidth*2,h-ctx.lineWidth*2,rad*0.8); ctx.stroke();
+      ctx.fillStyle='#fff'; spacedText(txt,x+pad,y+h/2+1,sp);
+    }
+    ctx.restore(); }
+
+  function insetPath(cx,cy,r){ // r = half-size for both shapes
+    if(S.inset.shape==='square'){ const rad=r*0.14; rr(cx-r,cy-r,2*r,2*r,rad); }
+    else { ctx.beginPath(); ctx.arc(cx,cy,r,0,7); } }
+  function drawInset(regionH){ const ins=S.inset; if(!ins.on||!ins.img)return; const W=S.W;
+    const cx=ins.cx*W, cy=ins.cy*regionH, r=ins.r*W;
+    ctx.save(); insetPath(cx,cy,r); ctx.clip();
+    const im=ins.img; const sc=Math.max((2*r)/im.width,(2*r)/im.height); const dw=im.width*sc,dh=im.height*sc;
+    ctx.filter=filterStr(); ctx.drawImage(im,cx-dw/2,cy-dh/2,dw,dh); ctx.restore(); ctx.filter='none';
+    insetPath(cx,cy,r); ctx.lineWidth=Math.max(3,r*0.06); ctx.strokeStyle=S.accent; ctx.stroke();
+    insetPath(cx,cy,r); ctx.lineWidth=Math.max(1,r*0.02); ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.stroke(); }
+
+  function drawBadge(seamY){ const W=S.W;
+    if(S.logo){ const ratio=S.logo.width/S.logo.height; const bh=Math.round(W*0.12), lw=bh*ratio, px=W*0.02;
+      ctx.fillStyle=S.panel==='dark'&&S.layout==='caption'?'#1a1d24':'#ffffff';
+      rr((W-lw)/2-px, seamY-bh/2-px*0.6, lw+px*2, bh+px*1.2, 10); ctx.fill();
+      ctx.drawImage(S.logo,(W-lw)/2, seamY-bh/2, lw, bh); return; }
+    const words=(S.brand||'').trim().split(/\s+/).filter(Boolean); if(!words.length)return;
+    const bh=Math.round(W*0.066), bf=Math.round(bh*0.5); ctx.font=`900 ${bf}px ${BRAND_FONT}`;
+    const gap=bf*0.28; let tw=0; words.forEach((w,i)=>{ tw+=ctx.measureText(w).width+(i?gap:0); });
+    const bw=tw+bf*1.1, bx=(W-bw)/2, by=seamY-bh/2;
+    ctx.fillStyle='#14161b'; rr(bx,by,bw,bh,8); ctx.fill();
+    let tx=bx+bf*0.55; ctx.textBaseline='middle'; ctx.textAlign='left';
+    words.forEach((w,i)=>{ ctx.fillStyle=i===0?'#fff':S.accent; ctx.fillText(w,tx,by+bh/2+bf*0.03); tx+=ctx.measureText(w).width+gap; }); }
+
+  /* ============ MAIN DRAW ============ */
+  function draw(){
+    const W=S.W,H=S.H; cvs.width=W; cvs.height=H; ctx.clearRect(0,0,W,H);
+    ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';
+    const pad=Math.round(W*0.055);
+    const headPx=Math.round(W*0.072*S.hsize);
+    const lineH=Math.round(headPx*(S.hlmode==='marker'?1.62:1.3));
+    ctx.font=`900 ${headPx}px ${HEAD_FONT}`;
+    const {lines,spaceW}=wrapTokens(tokens(),W-pad*2);
+
+    if(S.layout==='caption'){
+      const dark=S.panel==='dark';
+      const badgeH=S.logo?Math.round(W*0.12):Math.round(W*0.066);
+      const topReserve=Math.round(badgeH*0.55+W*0.03);
+      const creditPx=Math.round(W*0.026);
+      const footerH=S.credit.trim()?creditPx+Math.round(W*0.03):0;
+      const captionH=topReserve+lines.length*lineH+footerH+Math.round(W*0.05);
+      const regionH=H-captionH; S._regionH=regionH;
+
+      ctx.fillStyle=dark?'#111318':'#ffffff'; ctx.fillRect(0,0,W,H);
+      if(S.img){ const f=frame(regionH); ctx.save(); ctx.beginPath(); ctx.rect(0,0,W,regionH); ctx.clip();
+        ctx.filter=filterStr(); ctx.drawImage(S.img,f.dx,f.dy,f.dw,f.dh); ctx.restore(); ctx.filter='none'; }
+      if(S.sharpen>0) sharpenRegion(0,0,W,regionH,S.sharpen/100*0.8);
+      drawInset(regionH); drawShadow(regionH); drawRibbon();
+
+      ctx.fillStyle=dark?'#111318':'#ffffff'; ctx.fillRect(0,regionH,W,captionH);
+      ctx.fillStyle=S.accent; ctx.fillRect(0,regionH-4,W,4);
+
+      let y=regionH+topReserve; ctx.font=`900 ${headPx}px ${HEAD_FONT}`; const metC=fontMetrics(headPx);
+      lines.forEach(line=>{ const lw=line.reduce((s,w)=>s+w.w,0)+spaceW*Math.max(0,line.length-1);
+        const sx=S.halign==='center'?(W-lw)/2:pad; drawLine(line,sx,y+lineH/2,headPx,spaceW,dark,metC); y+=lineH; });
+
+      if(footerH){ y+=Math.round(W*0.012); ctx.font=`700 ${creditPx}px ${BRAND_FONT}`;
+        ctx.fillStyle=dark?'rgba(255,255,255,.6)':'rgba(20,22,27,.55)'; ctx.textAlign=S.halign==='center'?'center':'left'; ctx.textBaseline='top';
+        ctx.fillText(S.credit,S.halign==='center'?W/2:pad,y); }
+
+      drawBadge(regionH);
+    } else {
+      /* OVERLAY */
+      S._regionH=H;
+      ctx.fillStyle='#0d0e12'; ctx.fillRect(0,0,W,H);
+      if(S.img){ const f=frame(H); ctx.filter=filterStr(); ctx.drawImage(S.img,f.dx,f.dy,f.dw,f.dh); ctx.filter='none'; }
+      if(S.sharpen>0) sharpenRegion(0,0,W,H,S.sharpen/100*0.8);
+      drawInset(H);
+      const shade=S.scrim/100, bandH=Math.round(H*0.55);
+      const g=ctx.createLinearGradient(0,H-bandH,0,H);
+      g.addColorStop(0,'rgba(8,9,13,0)'); g.addColorStop(.55,`rgba(8,9,13,${.55*shade})`); g.addColorStop(1,`rgba(8,9,13,${.95*shade})`);
+      ctx.fillStyle=g; ctx.fillRect(0,H-bandH,W,bandH);
+      const tg=ctx.createLinearGradient(0,0,0,H*0.16); tg.addColorStop(0,'rgba(8,9,13,.5)'); tg.addColorStop(1,'rgba(8,9,13,0)');
+      ctx.fillStyle=tg; ctx.fillRect(0,0,W,H*0.16);
+      drawShadow(H); drawRibbon();
+
+      const creditPx=Math.round(W*0.026); const footerH=S.credit.trim()?creditPx+Math.round(W*0.03):0;
+      const blockH=lines.length*lineH+footerH; let y=H-pad-blockH;
+      ctx.font=`900 ${headPx}px ${HEAD_FONT}`; const metO=fontMetrics(headPx);
+      ctx.shadowColor='rgba(0,0,0,.5)'; ctx.shadowBlur=headPx*0.1; ctx.shadowOffsetY=2;
+      lines.forEach(line=>{ const lw=line.reduce((s,w)=>s+w.w,0)+spaceW*Math.max(0,line.length-1);
+        const sx=S.halign==='center'?(W-lw)/2:pad; drawLine(line,sx,y+lineH/2,headPx,spaceW,true,metO); y+=lineH; });
+      ctx.shadowColor='transparent'; ctx.shadowBlur=0; ctx.shadowOffsetY=0;
+      if(footerH){ y+=Math.round(W*0.012); ctx.font=`700 ${creditPx}px ${BRAND_FONT}`;
+        ctx.fillStyle='rgba(255,255,255,.72)'; ctx.textAlign=S.halign==='center'?'center':'left'; ctx.textBaseline='top';
+        ctx.fillText(S.credit,S.halign==='center'?W/2:pad,y); }
+
+      /* top identity for overlay */
+      const my=pad*0.9, ms=Math.round(W*0.05); let ix=pad; ctx.textBaseline='middle';
+      if(S.logo){ const ratio=S.logo.width/S.logo.height; ctx.drawImage(S.logo,ix,my,ms*ratio,ms); }
+      else{ ctx.fillStyle=S.accent; ctx.fillRect(ix,my,Math.round(ms*0.34),ms); ix+=ms*0.34+W*0.022;
+        const bf=Math.round(W*0.032); ctx.font=`900 ${bf}px ${BRAND_FONT}`; let bx=ix;
+        (S.brand||'').trim().split(/\s+/).forEach((w,i)=>{ ctx.fillStyle=i===0?'#fff':S.accent;
+          ctx.shadowColor='rgba(0,0,0,.4)'; ctx.shadowBlur=6; ctx.textAlign='left';
+          ctx.fillText(w,bx,my+ms/2); bx+=ctx.measureText(w).width+bf*0.35; ctx.shadowColor='transparent'; }); }
+    }
+    ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+  }
+
+  /* drag: inset if hit, else pan */
+  const shell=$('shell'); let dragging=false,mode='',sx=0,sy=0,moved=false;
+  function toCanvas(e){ const r=cvs.getBoundingClientRect(); return { x:(e.clientX-r.left)*(S.W/r.width), y:(e.clientY-r.top)*(S.H/r.height) }; }
+  shell.addEventListener('pointerdown',e=>{ if(!S.img)return; const p=toCanvas(e); moved=false;
+    const ins=S.inset; if(ins.on&&ins.img){ const cx=ins.cx*S.W, cy=ins.cy*S._regionH, r=ins.r*S.W;
+      const hit = ins.shape==='square' ? (Math.abs(p.x-cx)<r && Math.abs(p.y-cy)<r) : (Math.hypot(p.x-cx,p.y-cy)<r);
+      if(hit){ mode='inset'; shell.classList.add('inset'); } else mode='pan'; }
+    else mode='pan';
+    if(mode==='pan') shell.classList.add('drag');
+    dragging=true; sx=e.clientX; sy=e.clientY; shell.setPointerCapture(e.pointerId); });
+  shell.addEventListener('pointermove',e=>{ if(!dragging)return; const k=S.W/cvs.getBoundingClientRect().width;
+    const dx=(e.clientX-sx)*k, dy=(e.clientY-sy)*k; sx=e.clientX; sy=e.clientY; moved=true;
+    if(mode==='inset'){ S.inset.cx=Math.min(1,Math.max(0,S.inset.cx+dx/S.W)); S.inset.cy=Math.min(1,Math.max(0,S.inset.cy+dy/S._regionH)); }
+    else { S.panX+=dx; S.panY+=dy; } draw(); });
+  ['pointerup','pointercancel'].forEach(ev=>shell.addEventListener(ev,()=>{ dragging=false; mode='';
+    shell.classList.remove('drag','inset'); }));
+  $('reset').onclick=resetFrame;
+
+  /* export */
+  $('dl').onclick=()=>{ const iso=new Date().toISOString().slice(0,10);
+    const type=S.exfmt==='jpg'?'image/jpeg':'image/png', ext=S.exfmt==='jpg'?'jpg':'png';
+    const sc=S.exscale||1;
+    const bW=S.W,bH=S.H,bpx=S.panX,bpy=S.panY;
+    if(sc!==1){ S.W=Math.round(bW*sc); S.H=Math.round(bH*sc); S.panX=bpx*sc; S.panY=bpy*sc; }
+    draw();
+    cvs.toBlob(b=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(b);
+      a.download=`news-${iso}.${ext}`; a.click(); URL.revokeObjectURL(a.href);
+      if(sc!==1){ S.W=bW; S.H=bH; S.panX=bpx; S.panY=bpy; draw(); } }, type, 0.95); };
+
+  /* brand kit save / load */
+  $('kitsave').onclick=()=>{ const kit={ brand:S.brand, accent:S.accent, hlmode:S.hlmode, halign:S.halign,
+    hsize:S.hsize, layout:S.layout, panel:S.panel, credit:S.credit, ribbon:S.ribbon, ribtext:S.ribtext,
+    look:S.look, bri:S.bri, con:S.con, sat:S.sat, warm:S.warm, sharpen:S.sharpen, W:S.W, H:S.H, exfmt:S.exfmt,
+    insetShape:S.inset.shape, shadow:S.shadow, exscale:S.exscale, ribstyle:S.ribstyle, editor:$('editor').innerHTML, logo:S._logoData||null };
+    const blob=new Blob([JSON.stringify(kit,null,2)],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='news-brand-kit.json'; a.click(); URL.revokeObjectURL(a.href); };
+  $('kitload').onclick=()=>$('kitfile').click();
+  $('kitfile').onchange=()=>{ const f=$('kitfile').files[0]; if(!f)return; const r=new FileReader();
+    r.onload=()=>{ try{ applyKit(JSON.parse(r.result)); }catch(e){ alert('Could not read that kit file.'); } };
+    r.readAsText(f); };
+  function setActive(id,attr,val){ [...$(id).children].forEach(b=>b.classList.toggle('on', b.dataset[attr]==String(val))); }
+  function applyKit(k){ Object.assign(S,{ brand:k.brand??S.brand, accent:k.accent??S.accent, hlmode:k.hlmode??S.hlmode,
+      halign:k.halign??S.halign, hsize:k.hsize??S.hsize, layout:k.layout??S.layout, panel:k.panel??S.panel,
+      credit:k.credit??'', ribbon:!!k.ribbon, ribtext:k.ribtext??'BREAKING', look:k.look, bri:k.bri??S.bri,
+      con:k.con??S.con, sat:k.sat??S.sat, warm:k.warm??S.warm, W:k.W??S.W, H:k.H??S.H, exfmt:k.exfmt??'png' });
+    if(typeof k.sharpen==='number'){ S.sharpen=k.sharpen; $('a-sharp').value=S.sharpen; $('v-sharp').textContent=S.sharpen?S.sharpen:'Off'; }
+    if(k.insetShape){ S.inset.shape=k.insetShape; setActive('insetshape','sh',S.inset.shape); }
+    if(k.shadow){ Object.assign(S.shadow,k.shadow); $('shadowtog').classList.toggle('on',S.shadow.on);
+      $('shadowh').value=S.shadow.h; $('v-shadowh').textContent=S.shadow.h+'%';
+      $('shadows').value=S.shadow.s; $('v-shadows').textContent=S.shadow.s+'%';
+      [...shcolEl.children].forEach(x=>x.classList.toggle('on', x.style.background===S.shadow.color)); }
+    if(k.editor) $('editor').innerHTML=k.editor;
+    $('i-brand').value=S.brand; $('i-credit').value=S.credit; $('i-ribbon').value=S.ribtext;
+    document.documentElement.style.setProperty('--ac',S.accent);
+    [...swEl.children].forEach(x=>x.classList.toggle('on', x.style.background===S.accent || rgbEq(x.style.background,S.accent)));
+    syncAdjust();
+    setActive('hlmode','m',S.hlmode); setActive('hsize','s',S.hsize); setActive('halign','a',S.halign);
+    setActive('layout','l',S.layout); setActive('panelcol','p',S.panel); setActive('exfmt','x',S.exfmt);
+    if(k.exscale){ S.exscale=k.exscale; setActive('exscale','r',S.exscale); }
+    [...$('fmt').children].forEach(b=>b.classList.toggle('on', +b.dataset.w===S.W && +b.dataset.h===S.H));
+    $('sec-panelcol').classList.toggle('hide',S.layout!=='caption'); $('sec-scrim').classList.toggle('hide',S.layout==='caption');
+    $('ribbon').classList.toggle('on',S.ribbon); $('sec-ribtext').style.display=S.ribbon?'block':'none'; $('sec-ribstyle').style.display=S.ribbon?'block':'none';
+    if(k.ribstyle){ S.ribstyle=k.ribstyle; setActive('ribstyle','rs',S.ribstyle); }
+    if(S.look&&LOOKS[S.look]){ [...looksEl.children].forEach((c,i)=>c.classList.toggle('on', Object.keys(LOOKS)[i]===S.look)); }
+    updateResInfo();
+    if(k.logo){ const i=new Image(); i.onload=()=>{ S.logo=i; S._logoData=k.logo; draw(); }; i.src=k.logo; } else draw(); }
+  function rgbEq(a,b){ return false; }
+
+  /* init */
+  document.documentElement.style.setProperty('--ac',S.accent);
+  const boot=()=>placeholder();
+  if(document.fonts&&document.fonts.load){
+    Promise.all([document.fonts.load(`900 40px 'Noto Sans Devanagari'`),document.fonts.load(`900 40px 'Archivo'`)]).then(boot);
+    setTimeout(boot,1500);
+  } else boot();
+})();
+</script>
+</body>
+</html>
