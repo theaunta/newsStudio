@@ -243,7 +243,7 @@
   .seg button:hover:not(.on){color:var(--text)}
 
   /* layout picker */
-  .lay{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .lay{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
   .lay button{background:var(--panel-2);border:1.5px solid var(--line);border-radius:8px;padding:7px 4px 6px;
     cursor:pointer;transition:.15s;display:flex;flex-direction:column;align-items:center;gap:5px}
   .lay button:hover{border-color:var(--muted)}
@@ -490,6 +490,8 @@ OF THE GANGA</textarea>
         </select>
         <div class="slabel" style="margin-top:12px"><label class="f" style="margin:0">Size</label><span class="val" id="hSizeVal">92</span></div>
         <input type="range" id="hSize" min="52" max="132" value="92">
+        <div class="slabel" style="margin-top:10px"><label class="f" style="margin:0">Line gap</label><span class="val" id="lineGapVal">0</span></div>
+        <input type="range" id="lineGap" min="-30" max="60" step="5" value="0">
         <div class="toggle"><span>Force UPPERCASE</span><div class="sw-t on" id="tUpper"></div></div>
         <label class="f" style="margin-top:14px">Legibility over photo</label>
         <div class="seg" id="textFx">
@@ -694,7 +696,9 @@ const LAYOUTS=[
   {id:'classic',name:'Fade',   hint:'Photo fills the frame, text sits over a dark fade. Best for atmospheric shots.'},
   {id:'band',   name:'Band',   hint:'Solid colour block under the headline. Loudest option — reads at thumbnail size.'},
   {id:'split',  name:'Split',  hint:'Photo on top, clean dark block below. Best when the headline is long.'},
-  {id:'strip',  name:'Top',    hint:'Headline across the top. Good when the subject sits low in the photo.'}
+  {id:'strip',  name:'Top',    hint:'Headline across the top. Good when the subject sits low in the photo.'},
+  {id:'column', name:'Column', hint:'Photo left, bold text pillar right — a magazine editorial look. Unique to Versial Aunta.'},
+  {id:'verdict',name:'Verdict',hint:'Bold accent slab on top holds the headline; photo anchors below. The opposite of every standard news format.'}
 ];
 const PRESETS=[
   {en:'BREAKING',hi:'ब्रेकिंग',c:'#d62828'},
@@ -715,7 +719,7 @@ const THEMES=[
 
 const state={
   layout:'classic', ratio:'45',
-  headline:'THE LAST BOATMEN\nOF THE GANGA', headFont:'Anton', hSize:92, upper:true, wordColors:{}, wordSizes:{},
+  headline:'THE LAST BOATMEN\nOF THE GANGA', headFont:'Anton', hSize:92, lineGap:0, upper:true, wordColors:{}, wordSizes:{},
   hindi:'गंगा की धारा पर टिकी ज़िंदगी की डोर', hindiFont:'Mukta', hindiColor:'#ffd36e', showHindi:true, wordSizesHi:{},
   category:'GROUND REPORT', accent:'#d62828',
   brand:'THE RIVER DESK', location:'GANGA · BIHAR', credit:'PHOTO: YOUR NAME · FOLLOW FOR MORE',
@@ -954,7 +958,11 @@ async function render(scale){
   ctx.fillStyle='#0e0f13';ctx.fillRect(0,0,W,H);
   try{ctx.textRendering='geometricPrecision'}catch(e){}
 
-  const M=W*0.062, maxW=W-2*M, k=state.scrim/100;
+  const _bM=W*0.062, k=state.scrim/100;
+  const _colStart=W*0.60;
+  const M=state.layout==='column'?_colStart+W*0.028:_bM;
+  const Mright=state.layout==='column'?W*0.028:_bM;
+  const maxW=W-M-Mright;
   // Which script leads? Hindi-first swaps the two lines' roles.
   const HF=state.hindiFirst;
   const mainFam = HF?state.hindiFont:state.headFont;
@@ -962,8 +970,9 @@ async function render(scale){
   const mainRaw = HF?state.hindi:state.headline;
   // uppercase is meaningless for Devanagari, so only apply it to Latin faces
   const mainText = (state.upper&&!isDeva(mainFam))?mainRaw.toUpperCase():mainRaw;
-  // Devanagari carries marks above and below the line, so it needs far more leading
-  const lhF = isDeva(mainFam)?1.34:1.02;
+  // Devanagari carries marks above and below the line, so it needs far more leading.
+  // lineGap is a user-controlled offset (range −30 to +60) added on top of the base factor.
+  const lhF = (isDeva(mainFam)?1.34:1.02) + state.lineGap/100;
   const subRaw = HF?state.headline:state.hindi;
   const subFam = HF?state.headFont:state.hindiFont;
   const subFW = FW[subFam]||700;
@@ -981,7 +990,7 @@ async function render(scale){
   const _hFree=!!state.headPos, _sFree=!!state.subPos;
   const subFlowH = (hasSub&&!_sFree)?H*0.012+subPx*(isDeva(subFam)?1.30:1):0;
   const fixedH = (_hFree?0:(hasTag?tagH+H*0.020:0)) + subFlowH + H*0.018 + H*0.020 + creditW*1.1;
-  const budget = (_hFree?H*0.70:H*(state.layout==='split'?0.52:0.62)) - fixedH;
+  const budget = (_hFree?H*0.70:H*(state.layout==='split'?0.52:state.layout==='verdict'?0.35:0.62)) - fixedH;
   let headPx=W*(state.hSize/1080), lines, lh, guard=0;
   while(guard++<200){
     lines=wrap(mainText,mainFam,hw,headPx,maxW);
@@ -1019,6 +1028,27 @@ async function render(scale){
     g.addColorStop(1,'rgba(10,11,15,0)');
     ctx.fillStyle=g;ctx.fillRect(0,0,W,stripH);
     textTop=H*0.055;
+  }else if(state.layout==='column'){
+    // Photo fills left 60%; dark editorial pillar on the right
+    drawPhoto(W,H,{x:0,y:0,w:_colStart,h:H});
+    ctx.fillStyle='#101218';ctx.fillRect(_colStart,0,W-_colStart,H);
+    // Accent stripe at the junction
+    ctx.fillStyle=state.accent;ctx.fillRect(_colStart,0,W*0.004,H);
+    // Feather gradient at the photo edge
+    let gc=ctx.createLinearGradient(_colStart-W*0.07,0,_colStart,0);
+    gc.addColorStop(0,'rgba(0,0,0,0)');gc.addColorStop(1,'rgba(8,9,12,0.58)');
+    ctx.fillStyle=gc;ctx.fillRect(_colStart-W*0.07,0,W*0.07,H);
+    // Center text block vertically in the column (capped so it stays readable)
+    textTop=Math.min(H*0.52,Math.max(H*0.14,H*0.10+(H*0.88-blockH)/2));
+  }else if(state.layout==='verdict'){
+    // Bold accent slab on top; photo anchors below — inverted from all standard formats
+    ctx.fillStyle=state.accent;ctx.fillRect(0,0,W,H*0.45);
+    drawPhoto(W,H,{x:0,y:H*0.45,w:W,h:H*0.55});
+    // Subtle shadow at the junction adds depth
+    let gv=ctx.createLinearGradient(0,H*0.45,0,H*0.58);
+    gv.addColorStop(0,`rgba(0,0,0,${0.28*k})`);gv.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=gv;ctx.fillRect(0,H*0.45,W,H*0.13);
+    textTop=H*0.10;
   }else{ // classic
     drawPhoto(W,H);
     let g=ctx.createLinearGradient(0,H*0.38,0,H);
@@ -1038,9 +1068,13 @@ async function render(scale){
   // brand bar (skip on 'strip' where headline occupies the top)
   const brandOn=state.showBrand&&state.layout!=='strip';
   if(brandOn){
-    let gt=ctx.createLinearGradient(0,0,0,H*0.16);
-    gt.addColorStop(0,'rgba(0,0,0,0.45)');gt.addColorStop(1,'rgba(0,0,0,0)');
-    ctx.fillStyle=gt;ctx.fillRect(0,0,W,H*0.16);
+    if(state.layout!=='verdict'){
+      const _gx=state.layout==='column'?_colStart:0;
+      const _gw=state.layout==='column'?W-_colStart:W;
+      let gt=ctx.createLinearGradient(0,0,0,H*0.16);
+      gt.addColorStop(0,'rgba(0,0,0,0.45)');gt.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle=gt;ctx.fillRect(_gx,0,_gw,H*0.16);
+    }
     const by=H*0.045, bPx=W*0.040;
     let bx=M;
     if(logo){
@@ -1048,7 +1082,8 @@ async function render(scale){
       ctx.drawImage(logo,M,by-lh2*0.13,lw2,lh2);
       bx=M+lw2+W*0.020;
     }else if(state.brand.trim()){
-      ctx.fillStyle=state.accent;rrect(M,by-bPx*0.10,W*0.013,W*0.041,1);ctx.fill();
+      ctx.fillStyle=state.layout==='verdict'?'rgba(255,255,255,0.55)':state.accent;
+      rrect(M,by-bPx*0.10,W*0.013,W*0.041,1);ctx.fill();
       bx=M+W*0.030;
     }
     ctx.textBaseline='top';
@@ -1056,14 +1091,15 @@ async function render(scale){
     ctx.fillText(state.brand,bx,by-bPx*0.10);
     const lPx=W*0.028;ctx.font=`500 ${lPx}px "Oswald"`;
     const lw3=ctx.measureText(state.location).width;
-    ctx.fillStyle='#eaeaea';ctx.fillText(state.location,W-M-lw3,by+bPx*0.10);
+    ctx.fillStyle='#eaeaea';ctx.fillText(state.location,W-Mright-lw3,by+bPx*0.10);
   }
 
   // ---- text block ----
   const onBand=state.layout==='band';
+  const onVerdict=state.layout==='verdict';
   const headCol='#ffffff';
-  const tagBg=onBand?'#ffffff':state.accent;
-  const tagFg=onBand?state.accent:'#ffffff';
+  const tagBg=onBand||onVerdict?'#ffffff':state.accent;
+  const tagFg=onBand||onVerdict?state.accent:'#ffffff';
   const headFree=!!state.headPos, subFree=!!state.subPos;
   ctx.textBaseline='top';
 
@@ -1150,7 +1186,7 @@ async function render(scale){
   // divider + credit stay anchored as the footer
   y+=H*0.018;
   ctx.strokeStyle=onBand?'rgba(255,255,255,0.45)':'rgba(255,255,255,0.32)';
-  ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(M,y);ctx.lineTo(W-M,y);ctx.stroke();
+  ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(M,y);ctx.lineTo(W-Mright,y);ctx.stroke();
   y+=H*0.020;
   ctx.font=`600 ${creditW}px "Oswald"`;
   ctx.fillStyle=onBand?'rgba(255,255,255,0.92)':'#e9e9e9';
@@ -1202,6 +1238,8 @@ function glyphFor(id){
   if(id==='classic')return `<i style="${base}bottom:0;height:45%;background:linear-gradient(transparent,#12141a)"></i><i style="${base}bottom:5px;height:3px;background:#fff;left:5px;right:14px"></i>`;
   if(id==='band')return `<i style="${base}bottom:0;height:42%;background:var(--red)"></i><i style="${base}bottom:5px;height:3px;background:#fff;left:5px;right:14px"></i>`;
   if(id==='split')return `<i style="${base}bottom:0;height:42%;background:#101218"></i><i style="${base}bottom:calc(42% - 2px);height:2px;background:var(--red)"></i><i style="${base}bottom:5px;height:3px;background:#fff;left:5px;right:14px"></i>`;
+  if(id==='column')return `<i style="position:absolute;right:0;top:0;bottom:0;width:42%;background:#101218"></i><i style="position:absolute;right:41%;top:0;bottom:0;width:2.5px;background:var(--red)"></i><i style="position:absolute;top:8px;right:4px;left:61%;height:2px;background:#fff;border-radius:1px"></i><i style="position:absolute;top:14px;right:9px;left:61%;height:2px;background:rgba(255,255,255,0.52);border-radius:1px"></i><i style="position:absolute;top:20px;right:14px;left:61%;height:2px;background:rgba(255,255,255,0.28);border-radius:1px"></i>`;
+  if(id==='verdict')return `<i style="${base}top:0;height:40%;background:var(--red)"></i><i style="position:absolute;top:5px;left:5px;right:5px;height:2px;background:#fff;border-radius:1px"></i><i style="position:absolute;top:12px;left:5px;right:14px;height:2px;background:rgba(255,255,255,0.6);border-radius:1px"></i><i style="${base}top:40%;height:2px;background:rgba(255,255,255,0.20)"></i>`;
   return `<i style="${base}top:0;height:45%;background:linear-gradient(#12141a,transparent)"></i><i style="${base}top:6px;height:3px;background:#fff;left:5px;right:14px"></i>`;
 }
 const presetsEl=$('presets');
@@ -1398,6 +1436,7 @@ $('hindiFont').onchange=e=>{state.hindiFont=e.target.value;paint()};
 $('hindiColor').oninput=e=>{state.hindiColor=e.target.value;renderSwatches();paint()};
 $('accent').oninput=e=>{state.accent=e.target.value;renderSwatches();paint()};
 $('hSize').oninput=e=>{state.hSize=+e.target.value;$('hSizeVal').textContent=e.target.value;paint()};
+$('lineGap').oninput=e=>{state.lineGap=+e.target.value;$('lineGapVal').textContent=e.target.value;paint()};
 $('scrim').oninput=e=>{state.scrim=+e.target.value;$('scrimVal').textContent=e.target.value+'%';paint()};
 $('zoom').oninput=e=>{const s=cur();if(!s)return;s.zoom=+e.target.value/100;
   $('zoomVal').textContent=e.target.value+'%';paint()};
